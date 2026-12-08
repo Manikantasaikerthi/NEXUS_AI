@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Datasets, checkpoints, and large model weights
+backend/data/processed/
+data/processed/
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.ckpt
+*.onnx
+backend/checkpoints/
+checkpoints/
+models/
+
+# Voice profiles, audio captures, uploads, outputs, and logs
+*.wav
+*.mp3
+*.flac
+*.webm
+backend/voice_profiles/
+voice_profiles/
+*.emb
+backend/logs/
+logs/
+backend/uploads/
+uploads/
+backend/outputs/
+outputs/
+backend/experiments/runs/
+mlruns/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

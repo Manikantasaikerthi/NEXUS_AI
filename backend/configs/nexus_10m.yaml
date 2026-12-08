@@ -1,0 +1,35 @@
+# NEXUS-10M initial configuration (Track A: trained from random initialization)
+model:
+  name: "nexus-10m"
+  vocab_size: 8000
+  context_length: 256
+  embed_dim: 256
+  num_layers: 6
+  num_heads: 8
+  ffn_dim: 1024
+  dropout: 0.1
+  tie_weights: true
+
+tokenizer:
+  vocab_size: 8000
+  min_frequency: 2
+  special_tokens:
+    - "<|pad|>"
+    - "<|unk|>"
+    - "<|bos|>"
+    - "<|eos|>"
+  output_dir: "tokenizer/artifacts"
+
+data:
+  dataset_name: "HuggingFaceFW/fineweb-edu"
+  dataset_config: "sample-10BT"
+  split: "train"
+  # Smoke-test budget (~1M whitespace-approx tokens ~ 4-5 MB of clean text).
+  target_docs: 2500
+  min_doc_chars: 200
+  max_doc_chars: 20000
+  train_ratio: 0.90
+  val_ratio: 0.05
+  test_ratio: 0.05
+  seed: 42
+  output_dir: "data/processed"

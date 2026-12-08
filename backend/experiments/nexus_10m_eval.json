@@ -1,0 +1,30 @@
+{
+  "checkpoint": "checkpoints\\nexus_10m_1200.pt",
+  "checkpoint_mib": 26.11,
+  "step": 1200,
+  "parameters": 6838784,
+  "test_tokens": 460980,
+  "test_loss": 5.9107,
+  "test_ppl": 368.98,
+  "peak_eval_vram_mib": 158.8,
+  "samples": [
+    {
+      "prompt": "The solar system consists of",
+      "first_token_ms": 110.08,
+      "gen_tok_per_sec": 122.0,
+      "output": "The solar system consists of the world.\nBar- A.\n- Vin's Han Hubing the first p. M.\n\"R.\n- the p.\n- Buba in"
+    },
+    {
+      "prompt": "In computer science, an algorithm is",
+      "first_token_ms": 6.18,
+      "gen_tok_per_sec": 178.5,
+      "output": "In computer science, an algorithm is one, but we see.\nHel the world.\nThis is the first is a child in our day of the child is a lot of the process of the same day.\nI do"
+    },
+    {
+      "prompt": "Photosynthesis is the process by which",
+      "first_token_ms": 5.02,
+      "gen_tok_per_sec": 207.8,
+      "output": "Photosynthesis is the process by which can be at its own.\nWay is so that are given, especially for the most common, but the number of the first-fun, but an an the first of the use of"
+    }
+  ]
+}

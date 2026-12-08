@@ -1,0 +1,10 @@
+services:
+  nexus-api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./checkpoints:/app/checkpoints:ro
+      - ./tokenizer:/app/tokenizer:ro
+      - ./experiments:/app/experiments:ro
+      - ./logs:/app/logs
