@@ -30,7 +30,7 @@ class InstructResponder:
 
         self.tokenizer = AutoTokenizer.from_pretrained(model_id)
         base_model = AutoModelForCausalLM.from_pretrained(
-            model_id, dtype=dtype, use_kernels=False
+            model_id, dtype=dtype, use_kernels=False, low_cpu_mem_usage=False
         ).to(self.device)
 
         adapter_path = Path(adapter_dir) if adapter_dir else None

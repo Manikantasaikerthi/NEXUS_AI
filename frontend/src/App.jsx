@@ -111,17 +111,30 @@ export default function App() {
           use_web_search: useWebSearch,
         }),
       });
-      const data = await res.json();
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          label: data.model_label || selectedModel,
-          text: data.reply,
-          sources: data.sources || [],
-          imageUrl: data.image_url || null,
-        },
-      ]);
+      const rawText = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = { detail: rawText };
+      }
+      if (!res.ok) {
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", label: "Error", text: data.detail || `HTTP ${res.status}` },
+        ]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            label: data.model_label || selectedModel,
+            text: data.reply,
+            sources: data.sources || [],
+            imageUrl: data.image_url || null,
+          },
+        ]);
+      }
       refreshMetrics();
     } catch (err) {
       setMessages((prev) => [

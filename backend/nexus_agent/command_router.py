@@ -95,7 +95,7 @@ def route_explicit_command(user_text: str) -> ToolRequest | None:
     # If user says "open <something> in chrome/edge", search safely on Google instead of blank browser.
     if browser:
         site_match = re.search(
-            r"\b(?:open|launch|start|go to)\s+(.+?)\s+(?:in|on)\s+(?:chrome|edge)\b",
+            r"\b(?:open|launch|start|go to)\s+(.+?)\s+(?:in|on|and)\s+(?:chrome|edge)\b",
             clean,
         )
         if site_match:

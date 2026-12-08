@@ -40,6 +40,7 @@ app.add_middleware(
 )
 
 _RESPONDERS: dict[str, Any] = {}
+_RESPONDER_LOCK = threading.Lock()
 _DOC_STORE = DocumentStore()
 _IMAGE_GEN = LocalImageGenerator()
 _STT_MODEL: Any = None
@@ -115,14 +116,15 @@ def _load_json(path: str | Path, default: Any) -> Any:
 
 
 def _get_responder(model_key: str) -> Any:
-    if model_key not in _RESPONDERS:
-        from nexus_voice.conversation import InstructResponder, NexusGPTResponder
+    with _RESPONDER_LOCK:
+        if model_key not in _RESPONDERS:
+            from nexus_voice.conversation import InstructResponder, NexusGPTResponder
 
-        if model_key == "nexus-gpt":
-            _RESPONDERS[model_key] = NexusGPTResponder()
-        else:
-            _RESPONDERS[model_key] = InstructResponder()
-    return _RESPONDERS[model_key]
+            if model_key == "nexus-gpt":
+                _RESPONDERS[model_key] = NexusGPTResponder()
+            else:
+                _RESPONDERS[model_key] = InstructResponder()
+        return _RESPONDERS[model_key]
 
 
 @app.get("/api/health")
