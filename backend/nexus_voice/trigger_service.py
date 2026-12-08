@@ -260,6 +260,7 @@ class LaptopTriggerService:
 
         while not self._stop_event.is_set():
             pending_reason: str | None = None
+            armed_by_claps = False
             with sd.InputStream(samplerate=sr, channels=1, dtype="float32", blocksize=block_size) as stream:
                 while not self._stop_event.is_set():
                     cfg = self.settings_store.load()
@@ -275,52 +276,69 @@ class LaptopTriggerService:
                     if block_peak >= 0.015:
                         print(f"[MIC] peak={block_peak:.4f}", flush=True)
 
-                    # Stage 1: If 2-clap trigger is enabled, wait for 2 claps first (arms for 6s).
-                    if cfg.clap_trigger_enabled and now > clap_armed_until:
+                    # Stage 1: If 2-clap trigger is enabled, wait for 2 claps, then release stream for clean VAD.
+                    if cfg.clap_trigger_enabled:
                         if detect_double_clap(ring, sample_rate=sr):
-                            print("[TRIGGER] 2 claps detected! Listening for wake keyword (6s)...", flush=True)
-                            clap_armed_until = now + 6.0
-                            ring.fill(0.0)
+                            print("[TRIGGER] 2 claps detected! Listening for wake keyword...", flush=True)
                             if not cfg.wake_keywords:
                                 pending_reason = "2-clap trigger"
-                                clap_armed_until = 0.0
-                                break
+                            else:
+                                armed_by_claps = True
+                            break
                         continue
 
-                    # Stage 2: Check wake keyword (fast tiny.en model for low latency).
-                    if cfg.wake_keywords and (now - last_wake_check) >= 0.4 and compute_rms(ring) >= 0.01:
+                    # Standalone wake keyword mode (when 2-clap trigger is disabled).
+                    if cfg.wake_keywords and (now - last_wake_check) >= 0.7 and compute_rms(ring) >= 0.012:
                         last_wake_check = now
                         stt = self.wake_stt_loader()
                         prompt_hint = ", ".join(cfg.wake_keywords)
                         segments, _ = stt.transcribe(
-                            ring, language="en", beam_size=1, initial_prompt=prompt_hint
+                            ring, language="en", beam_size=1, vad_filter=True, initial_prompt=prompt_hint
                         )
                         raw_text = " ".join(s.text.strip().lower() for s in segments)
-                        clean_text = re.sub(r"[^\w\s]", "", raw_text)
-                        clean_text = re.sub(r"\s+", " ", clean_text).strip()
+                        clean_text = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", "", raw_text)).strip()
                         print(f"[STAGE2] heard={clean_text!r}", flush=True)
-                        matched = any(kw in clean_text for kw in cfg.wake_keywords)
-                        if not matched and cfg.clap_trigger_enabled:
-                            matched = any(
-                                alias in clean_text
-                                for alias in ("nexus", "nexis", "nexas", "next us", "wake up")
-                            )
-                        if not matched:
-                            continue
+                        if any(kw in clean_text for kw in cfg.wake_keywords):
+                            if cfg.require_owner_voice and self.verifier.is_enrolled():
+                                try:
+                                    self.verifier.threshold = max(0.65, cfg.speaker_threshold - 0.12)
+                                    ver = self.verifier.verify(ring, sample_rate=sr)
+                                    print(f"[TRIGGER] wake={clean_text!r} speaker_score={ver.score} ok={ver.verified}", flush=True)
+                                    if not ver.verified:
+                                        continue
+                                except ValueError:
+                                    continue
+                            pending_reason = f"keyword: {clean_text}"
+                            break
 
+            # Stage 2 (Clap-armed): record one clean VAD utterance with exclusive mic access.
+            if armed_by_claps and not self._stop_event.is_set():
+                cfg = self.settings_store.load()
+                wake_audio = record_utterance_vad(start_timeout_sec=5.0, trailing_silence_sec=0.6)
+                if wake_audio.size > 0:
+                    stt = self.stt_loader()
+                    prompt_hint = ", ".join(cfg.wake_keywords) + ", Hey NEXUS, wake up"
+                    segments, _ = stt.transcribe(
+                        wake_audio, language="en", beam_size=3, vad_filter=True, initial_prompt=prompt_hint
+                    )
+                    raw_text = " ".join(s.text.strip().lower() for s in segments)
+                    clean_text = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", "", raw_text)).strip()
+                    print(f"[STAGE2] heard={clean_text!r}", flush=True)
+                    matched = any(kw in clean_text for kw in cfg.wake_keywords) or any(
+                        alias in clean_text for alias in ("nexus", "nexis", "nexas", "next us", "wake up")
+                    )
+                    if matched:
+                        owner_ok = True
                         if cfg.require_owner_voice and self.verifier.is_enrolled():
                             try:
                                 self.verifier.threshold = max(0.65, cfg.speaker_threshold - 0.12)
-                                ver = self.verifier.verify(ring, sample_rate=sr)
+                                ver = self.verifier.verify(wake_audio, sample_rate=sr)
                                 print(f"[TRIGGER] wake={clean_text!r} speaker_score={ver.score} ok={ver.verified}", flush=True)
-                                if not ver.verified:
-                                    continue
+                                owner_ok = ver.verified
                             except ValueError:
-                                continue
-
-                        pending_reason = f"claps + keyword: {clean_text}" if cfg.clap_trigger_enabled else f"keyword: {clean_text}"
-                        clap_armed_until = 0.0
-                        break
+                                owner_ok = False
+                        if owner_ok:
+                            pending_reason = f"claps + keyword: {clean_text}"
 
             # Run active session AFTER releasing the standby InputStream so VAD has exclusive mic access.
             if pending_reason and not self._stop_event.is_set():
